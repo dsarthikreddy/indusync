@@ -1,0 +1,8 @@
+{
+  "DESIGN_NAME": "room_rv32i",
+  "VERILOG_FILES": ["dir::../../rtl/room_rv32i.v"],
+  "SYNTH_PARAMETERS": ["PIPELINED=1"],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 75,
+  "FP_CORE_UTIL": 35
+}
