@@ -1,0 +1,50 @@
+name: Official RV32I architectural tests
+on: workflow_dispatch
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: fpga/tang-nano-9k
+jobs:
+  rv32i:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install simulation and cross-compiler tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y device-tree-compiler libboost-dev libboost-regex-dev libboost-system-dev iverilog gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
+      - uses: actions/cache/restore@v4
+        id: spike
+        with:
+          path: /tmp/spike-build/spike
+          key: spike-ubuntu24-v1
+      - name: Build Spike if the cache is empty
+        if: steps.spike.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/riscv-software-src/riscv-isa-sim.git /tmp/spike-src
+          mkdir /tmp/spike-build
+          cd /tmp/spike-build
+          CXXFLAGS=-O0 CFLAGS=-O0 /tmp/spike-src/configure --prefix=/tmp/spike-install
+          make -j4 spike
+      - uses: actions/cache/save@v4
+        if: steps.spike.outputs.cache-hit != 'true'
+        with:
+          path: /tmp/spike-build/spike
+          key: spike-ubuntu24-v1
+      - name: Fetch pinned official architecture tests
+        run: |
+          git clone --branch old-framework-3.x --single-branch https://github.com/riscv/riscv-arch-test.git /tmp/riscv-arch-test
+          git -C /tmp/riscv-arch-test checkout --detach 9bceaf5c02fa1131625bc6228b834e9e884c5801
+      - name: Compare the single-cycle and pipelined cores with Spike
+        run: python3 verification/arch-test/run.py /tmp/riscv-arch-test /tmp/spike-build/spike
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rv32i-architecture-results
+          path: |
+            fpga/tang-nano-9k/arch-results/pass-fail.tsv
+            fpga/tang-nano-9k/arch-results/*/*.log
+            fpga/tang-nano-9k/arch-results/*/*.signature
+          if-no-files-found: ignore

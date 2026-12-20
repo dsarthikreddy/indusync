@@ -77,8 +77,8 @@ module tb_compact;
         release dut.authenticate;
         release dut.expected_tag;
         repeat (6500) @(negedge dut.clk_half);
-        if (dut.bus_result !== 5'b11111)
-            $fatal(1, "Loopback results [HSS, Ethernet, CAN, I2C, SPI]=%05b", dut.bus_result);
+        if (dut.bus_result !== 5'b00011)
+            $fatal(1, "Unexpected SPI/I2C loopback result or removed bus bit: %05b", dut.bus_result);
         force dut.sample_data = 24'h001908;
         force dut.sample = 1;
         @(negedge dut.clk_half);
@@ -110,7 +110,25 @@ module tb_compact;
             end
         if (covered_labels !== 4'b1111 || !covered_tie)
             $fatal(1, "Expected all four labels and a tie");
-        $display("PASS compact dual RV32, 16 matrix cells, score labels, HMAC and five internal digital loopbacks");
+        repeat (400) @(negedge dut.clk_half);
+        if (!dut.log_ready || dut.committed != 0) $fatal(1, "Attendance failed to initialize");
+        force dut.expected_tag = 64'h524f4f4d00000001;
+        force dut.log_append = 1;
+        @(negedge dut.clk_half);
+        release dut.log_append;
+        release dut.expected_tag;
+        wait (dut.dma_active);
+        @(negedge dut.clk_half);
+        if (dut.committed != 0 || dut.log_ready)
+            $fatal(1, "Attendance exposed an incomplete record");
+        repeat (12) @(negedge dut.clk_half);
+        if (dut.committed != 1 || !dut.log_ready ||
+            dut.previous_mac !== 256'h55c4a77abcfedfb6157fb64b59013f7574c2df6176c57b97fc66b598d6597cd3 ||
+            {dut.attendance_ram[18],dut.attendance_ram[17],dut.attendance_ram[16]} !==
+                {64'h524f4f4d00000001,32'h00000001})
+            $fatal(1, "Incorrect HMAC or DMA record");
+        $display("PASS compact dual RV32, score labels, SPI/I2C and HMAC attendance DMA");
         $finish;
     end
+    initial #1000000 $fatal(1, "Compact test timeout");
 endmodule

@@ -1,0 +1,10 @@
+read_verilog rtl/room_rv32i.v
+chparam -set PIPELINED 1 room_rv32i
+synth -top room_rv32i -noabc
+dfflibmap -liberty build/sky130_fd_sc_hd__tt_025C_1v80.lib
+abc -liberty build/sky130_fd_sc_hd__tt_025C_1v80.lib
+clean
+read_liberty -lib build/sky130_fd_sc_hd__tt_025C_1v80.lib
+check -assert
+stat -liberty build/sky130_fd_sc_hd__tt_025C_1v80.lib
+write_verilog -noattr build/room_cpu_sky130_netlist.v

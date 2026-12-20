@@ -3,7 +3,15 @@ module room_cpu_peripheral(
     input wire [23:0] sample_data,
     output wire [31:0] status, checksum,
     output reg led,
-    output wire halted
+    output wire halted,
+    input wire array_request,
+    input wire [15:0] request_seed,
+    input wire [31:0] array_status, array_value,
+    output wire [3:0] array_index,
+    output wire array_start,
+    output wire [15:0] array_seed,
+    output reg [31:0] array_checksum,
+    output reg [15:0] array_completed
 );
     wire [31:0] fetch_addr, data_addr, store_data;
     wire [3:0] store_mask;
@@ -16,7 +24,14 @@ module room_cpu_peripheral(
     wire [3:0] word_index = data_addr[5:2];
     wire mmio = data_addr[31:4] == 28'h10;
     wire ram = data_addr[31:6] == 0;
-    wire [31:0] read_data = mmio ? {8'b0, latest_sample} : ram ? scratch[word_index] : 32'b0;
+    reg [15:0] requested_seed, request_number;
+    assign array_index = data_addr[5:2];
+    assign array_start = data_addr == 32'h114 && store_mask == 4'b1111;
+    assign array_seed = store_data[15:0];
+    wire [31:0] read_data = data_addr == 32'h110 ? {request_number, requested_seed} :
+                            data_addr == 32'h114 ? array_status :
+                            data_addr[31:6] == 26'h5 ? array_value :
+                            mmio ? {8'b0, latest_sample} : ram ? scratch[word_index] : 32'b0;
     wire [31:0] instruction = fetch_addr[31:8] == 0 ? rom[fetch_addr[7:2]] : 32'b0;
     room_rv32i #(.PIPELINED(1), .PC_BITS(8)) cpu(
         clk, reset, fetch_addr, instruction, data_addr, store_data, store_mask, read_data, halted
@@ -29,8 +44,20 @@ module room_cpu_peripheral(
             cpu_checksum <= 0;
             transitions <= 0;
             led <= 0;
+            request_number <= 0;
+            requested_seed <= 0;
+            array_checksum <= 0;
+            array_completed <= 0;
         end else begin
             if (sample) latest_sample <= sample_data;
+            if (sample || array_request) begin
+                request_number <= request_number + 1'b1;
+                requested_seed <= array_request ? request_seed : sample_data[15:0];
+            end
+            if (data_addr == 32'h118 && store_mask == 4'b1111)
+                array_checksum <= store_data;
+            if (data_addr == 32'h11c && store_mask == 4'b1111)
+                array_completed <= store_data[31:16];
             if (mmio && store_mask == 4'b1111) begin
                 case (data_addr[3:2])
                     1: begin

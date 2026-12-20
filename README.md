@@ -8,5 +8,5 @@ Start with CLAUDE.md (status, decisions, next steps) and docs/guides/.
 ## Tang Nano 9K FPGA
 
 The FPGA demo has its own source, ready-to-flash image, and USB tests.
-Start with the [Tang Nano 9K beginner guide](fpga/tang-nano-9k/README.md).
+Start with the [FPGA and C beginner guide](fpga/README.md).
 The ESP32-S3 door-board code is in [firmware](firmware/).

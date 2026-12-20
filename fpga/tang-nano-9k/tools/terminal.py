@@ -139,12 +139,16 @@ class Session:
         print("Hardware tag check accepted the fresh tag and rejected reuse.")
         bus_result = self.register(0x56)
         if bus_result & 32:
+            expected_buses = 0x63 if bus_result & 64 else 0x3F
             deadline = time.monotonic() + 0.5
-            while bus_result != 63 and time.monotonic() < deadline:
+            while bus_result != expected_buses and time.monotonic() < deadline:
                 bus_result = self.register(0x56)
-            if bus_result != 63:
+            if bus_result != expected_buses:
                 raise RuntimeError(f"Digital loopback result mask: 0x{bus_result:02X}")
-            print("SPI, I2C, CAN, Ethernet MAC and replay-link digital loopbacks matched.")
+            if expected_buses == 0x63:
+                print("SPI and I2C digital loopbacks matched.")
+            else:
+                print("SPI, I2C, CAN, Ethernet MAC and replay-link digital loopbacks matched.")
         if check_labels:
             # This second bench vector produces each label once, in reverse order.
             self.exchange(17, b"\x03\x1c\x00")

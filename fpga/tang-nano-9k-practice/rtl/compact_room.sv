@@ -1,0 +1,353 @@
+// Tang Nano fit experiment. The classroom safety path remains in Build C.
+`timescale 1ns/1ps
+module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, parameter ROOM_CPU = 0) (
+    input wire clk, s1_n, s2_n, uart_rx_pin,
+    output wire uart_tx_pin,
+    output wire [5:0] led_n
+);
+    // Clocked by the 27 MHz oscillator. The entire compact SoC shares the
+    // divided clock. UART and timebase parameters track that frequency.
+    reg clk_half = 0;
+    always @(posedge clk) clk_half <= !clk_half;
+    wire [7:0] address;
+    wire [23:0] sample_data;
+    wire sample, reset;
+    wire authenticate;
+    wire [63:0] expected_tag;
+    reg [31:0] read_data;
+    wire [5:0] safety_led_n;
+    smartroom_top #(.EXTENDED(1), .CLOCK_HZ(13500000), .BIT_CLOCKS(117)) safety (
+        .clk(clk_half), .s1_n(s1_n), .s2_n(s2_n), .uart_rx_pin(uart_rx_pin),
+        .uart_tx_pin(uart_tx_pin), .led_n(safety_led_n),
+        .extension_addr(address), .extension_sample(sample),
+        .extension_data(sample_data), .extension_reset(reset), .extension_read(read_data),
+        .extension_auth(authenticate), .extension_tag(expected_tag)
+    );
+    wire [31:0] cpu0_data, cpu1_data;
+    wire [7:0] cpu0_cycles, cpu1_cycles;
+    compact_rv32 #(.DOMAIN(1)) cpu0 (clk_half, reset, sample, sample_data, cpu0_data, cpu0_cycles);
+    compact_rv32 #(.DOMAIN(2)) cpu1 (clk_half, reset, sample, sample_data, cpu1_data, cpu1_cycles);
+
+    wire [31:0] cpu_status, cpu_checksum;
+    generate if (ROOM_CPU) begin : programmable
+        wire firmware_led, cpu_halted;
+        room_cpu_peripheral firmware(clk_half, reset, sample, sample_data,
+                                     cpu_status, cpu_checksum, firmware_led, cpu_halted);
+        assign led_n = {safety_led_n[5:1], cpu_halted ? safety_led_n[0] : !firmware_led};
+    end else begin : normal_leds
+        assign cpu_status = 0;
+        assign cpu_checksum = 0;
+        assign led_n = safety_led_n;
+    end endgenerate
+
+    wire [511:0] c_values;
+    reg start;
+    wire busy, done;
+    reg result_ready;
+    reg hmac_start, hmac_ready;
+    reg tag_valid, tag_checked, tag_accepted;
+    wire hmac_done;
+    wire [255:0] mac;
+    wire [4:0] bus_result;
+    generate if (BUS_DEMOS) begin : buses
+        compact_buses demo(clk_half, reset, sample, sample_data[7:0], bus_result);
+    end else begin : no_buses
+        assign bus_result = 0;
+    end endgenerate
+    // Public bench key. Expose only the 64-bit wire tag used by the protocol.
+    reg [23:0] hmac_sample;
+    hmac_sha256 #(.MAXMSG(3)) digest_engine (
+        .clk(clk_half), .rst_n(!reset), .start(hmac_start),
+        .key({32'h4a656665, 480'b0}), .msg(hmac_sample), .msg_len(6'd3),
+        .mac(mac), .done(hmac_done)
+    );
+    reg [15:0] matrix_seed;
+    always @(posedge clk_half) begin
+        if (reset) begin
+            start <= 0;
+            matrix_seed <= 0;
+            result_ready <= 0;
+            hmac_start <= 0;
+            hmac_ready <= 1;
+            hmac_sample <= 0;
+            tag_valid <= 0;
+            tag_checked <= 0;
+            tag_accepted <= 0;
+        end else begin
+            start <= 0;
+            hmac_start <= 0;
+            if (hmac_done) begin
+                hmac_ready <= 1;
+                tag_valid <= 1;
+            end
+            if (authenticate) begin
+                tag_checked <= 1;
+                tag_accepted <= tag_valid && expected_tag == mac[255:192];
+                tag_valid <= 0;
+            end
+            if (sample && hmac_ready) begin
+                hmac_sample <= sample_data;
+                hmac_start <= 1;
+                hmac_ready <= 0;
+                tag_valid <= 0;
+                tag_checked <= 0;
+                tag_accepted <= 0;
+            end
+            if (done)
+                result_ready <= 1;
+            if (sample && !busy && !start) begin
+                result_ready <= 0;
+                start <= 1;
+                matrix_seed <= sample_data[15:0];
+            end
+        end
+    end
+    compact_grid grid (
+        .clk(clk_half), .reset(reset), .start(start), .seed(matrix_seed),
+        .results(c_values), .busy(busy), .done(done)
+    );
+    wire [31:0] class_status;
+    generate if (CLASS_SCORES) begin : classifier
+        wire [175:0] scores;
+        for (genvar cell_index = 0; cell_index < 16; cell_index = cell_index + 1) begin : pack
+            assign scores[cell_index*11 +: 11] = c_values[cell_index*32 +: 11];
+        end
+        wire ready;
+        wire [7:0] labels;
+        compact_score_labels decode(clk_half, reset, start, done, scores, ready, labels);
+        assign class_status = {16'h434c, 7'b0, ready, labels};
+    end else begin : no_classifier
+        assign class_status = 0;
+    end endgenerate
+    always @* begin
+        if (address[7:4] == 4'h4)
+            read_data = c_values[address[3:0]*32 +: 32];
+        else if (address == 8'h58)
+            read_data = mac[255:224];
+        else if (address == 8'h59)
+            read_data = mac[223:192];
+        else begin
+            case (address)
+                8'h50: read_data = {30'b0, result_ready, busy};
+                8'h51: read_data = cpu0_data;
+                8'h52: read_data = cpu1_data;
+                8'h53: read_data = {24'b0,cpu0_cycles};
+                8'h54: read_data = {24'b0,cpu1_cycles};
+                8'h55: read_data = {30'b0, tag_valid, hmac_ready};
+                8'h56: read_data = {26'b0, BUS_DEMOS != 0, bus_result};
+                8'h57: read_data = {29'b0, tag_valid, tag_checked, tag_accepted};
+                8'h5a: read_data = class_status;
+                8'h5b: read_data = cpu_status;
+                8'h5c: read_data = cpu_checksum;
+                default: read_data = 0;
+            endcase
+        end
+    end
+endmodule
+
+module compact_full (
+    input wire clk, s1_n, s2_n, uart_rx_pin,
+    output wire uart_tx_pin,
+    output wire [5:0] led_n
+);
+    compact_room #(.BUS_DEMOS(1), .CLASS_SCORES(1),
+`ifdef SMARTROOM_PROGRAMMABLE_CPU
+                   .ROOM_CPU(1)
+`else
+                   .ROOM_CPU(0)
+`endif
+    ) room (
+        .clk(clk), .s1_n(s1_n), .s2_n(s2_n), .uart_rx_pin(uart_rx_pin),
+        .uart_tx_pin(uart_tx_pin), .led_n(led_n)
+    );
+endmodule
+
+module compact_score_labels (
+    input wire clk, reset, start, done,
+    input wire [175:0] scores,
+    output reg ready,
+    output reg [7:0] labels
+);
+    reg scanning;
+    reg [3:0] index;
+    reg signed [10:0] best_score;
+    reg [1:0] best_column;
+    wire signed [10:0] score = scores[index*11 +: 11];
+    wire [1:0] column = index[1:0];
+    wire better = column == 0 || score > best_score;
+    wire [1:0] winner = better ? column : best_column;
+
+    always @(posedge clk) begin
+        if (reset || start) begin
+            scanning <= 0;
+            ready <= 0;
+            index <= 0;
+            labels <= 0;
+            best_score <= 0;
+            best_column <= 0;
+        end else if (done) begin
+            scanning <= 1;
+        end else if (scanning) begin
+            index <= index + 1'b1;
+            if (better) begin
+                best_score <= score;
+                best_column <= column;
+            end
+            if (column == 3)
+                labels <= {winner, labels[7:2]};
+            if (index == 15) begin
+                scanning <= 0;
+                ready <= 1;
+            end
+        end
+    end
+endmodule
+
+// A[row,k] = seed selected by k parity + row + k.
+// B[k,col] = the other seed byte - k - col. Skewing the input cancels
+// row/column in the arithmetic, avoiding two wide matrix-selector networks.
+module compact_grid (
+    input wire clk, reset, start,
+    input wire [15:0] seed,
+    output wire [511:0] results,
+    output reg busy, done
+);
+    reg [3:0] tick;
+    reg clear;
+    wire signed [3:0] a [0:3][0:4];
+    wire signed [3:0] b [0:4][0:3];
+    wire [3:0] a_even = seed[11:8] + tick;
+    wire [3:0] a_odd  = seed[3:0] + tick;
+    wire [3:0] b_even = seed[3:0] - tick;
+    wire [3:0] b_odd  = seed[11:8] - tick;
+    genvar i, j;
+    generate
+        for (i = 0; i < 4; i = i + 1) begin : rows
+            reg [3:0] a_edge;
+            always @(posedge clk)
+                if (reset || clear) a_edge <= 0;
+                else if (busy)
+                    a_edge <= tick >= i && tick < i+8 ? ((tick[0] ^ (i % 2 != 0)) ? a_odd : a_even) : 4'd0;
+            assign a[i][0] = a_edge;
+            for (j = 0; j < 4; j = j + 1) begin : cols
+                wire signed [10:0] sum;
+                // Explicit signed partial products keep the INT4 path in fabric
+                // and give all sixteen cells identical pipeline semantics.
+                reg signed [7:0] product;
+`ifdef SMARTROOM_CPU_DSP
+                wire [17:0] product_dsp;
+                MULT9X9 #(.AREG(1'b0), .BREG(1'b0), .OUT_REG(1'b0),
+                          .PIPE_REG(1'b0), .ASIGN_REG(1'b0), .BSIGN_REG(1'b0)) mult (
+                    .DOUT(product_dsp), .SOA(), .SOB(),
+                    .A({{5{a[i][j][3]}}, a[i][j]}), .B({{5{b[i][j][3]}}, b[i][j]}),
+                    .SIA(9'b0), .SIB(9'b0), .ASEL(1'b0), .BSEL(1'b0),
+                    .ASIGN(1'b1), .BSIGN(1'b1), .CLK(clk), .CE(1'b1), .RESET(1'b0)
+                );
+`else
+                wire [7:0] sx = {{4{a[i][j][3]}}, a[i][j]};
+                wire [7:0] low_pair = (b[i][j][0] ? sx : 8'b0)
+                                     + (b[i][j][1] ? sx << 1 : 8'b0);
+                wire [7:0] high_pair = (b[i][j][2] ? sx << 2 : 8'b0)
+                                      - (b[i][j][3] ? sx << 3 : 8'b0);
+`endif
+                reg signed [10:0] accumulator;
+                reg signed [3:0] a_forward, b_forward;
+                always @(posedge clk) begin
+                    if (reset || clear) begin
+                        accumulator <= 0;
+                        product <= 0;
+                        a_forward <= 0;
+                        b_forward <= 0;
+                    end else if (busy) begin
+                        accumulator <= accumulator + {{3{product[7]}},product};
+`ifdef SMARTROOM_CPU_DSP
+                        product <= product_dsp[7:0];
+`else
+                        product <= low_pair + high_pair;
+`endif
+                        a_forward <= a[i][j];
+                        b_forward <= b[i][j];
+                    end
+                end
+                assign a[i][j+1] = a_forward;
+                assign b[i+1][j] = b_forward;
+                assign sum = accumulator;
+                assign results[(i*4+j)*32 +: 32] = {{21{sum[10]}},sum};
+            end
+        end
+        for (j = 0; j < 4; j = j + 1) begin : columns
+            reg [3:0] b_edge;
+            always @(posedge clk)
+                if (reset || clear) b_edge <= 0;
+                else if (busy)
+                    b_edge <= tick >= j && tick < j+8 ? ((tick[0] ^ (j % 2 != 0)) ? b_odd : b_even) : 4'd0;
+            assign b[0][j] = b_edge;
+        end
+    endgenerate
+    always @(posedge clk) begin
+        done <= 0;
+        clear <= 0;
+        if (reset) begin
+            tick <= 0;
+            busy <= 0;
+        end else if (start && !busy) begin
+            tick <= 0;
+            clear <= 1;
+            busy <= 1;
+        end else if (busy && !clear) begin
+            tick <= tick + 1'b1;
+            if (tick == 15) begin busy <= 0; done <= 1; end
+        end
+    end
+endmodule
+
+// Independent tiny RV32 instruction engines for the compact bench profile.
+// This ROM uses LW, ADDI, XOR, SW, JAL. It is a rolling checksum demo, not
+// a cryptographic diary. The full RV32I-subset CPU remains in the full SoC.
+module compact_rv32 #(parameter [11:0] DOMAIN = 1) (
+    input wire clk, reset, event_valid,
+    input wire [23:0] event_data,
+    output reg [31:0] checksum,
+    output reg [7:0] cycles
+);
+    reg [2:0] pc;
+    reg [31:0] registers [0:3];
+    reg [31:0] inbox;
+    reg pending;
+    reg [31:0] instruction;
+    wire [1:0] rd = instruction[8:7];
+    wire [31:0] lhs = registers[instruction[16:15]];
+    wire [31:0] rhs = registers[instruction[21:20]];
+    always @* begin
+        case (pc)
+            0: instruction = 32'h00002083; // lw x1,0(x0)
+            1: instruction = {DOMAIN,20'h10113}; // addi x2,x2,domain
+            2: instruction = 32'h00114133; // xor x2,x2,x1
+            3: instruction = 32'h00202223; // sw x2,4(x0)
+            default: instruction = 32'hff1ff06f; // jal x0,-16
+        endcase
+    end
+    always @(posedge clk) begin
+        if (reset) begin
+            registers[0] <= 0; registers[1] <= 0; registers[2] <= 0; registers[3] <= 0;
+            pc <= 0; checksum <= 0; cycles <= 0; inbox <= 0; pending <= 0;
+        end else begin
+            if (event_valid) begin inbox <= {8'b0,event_data}; pending <= 1; end
+            if (pc != 0 || pending) begin
+                pc <= pc + 1'b1;
+                cycles <= cycles + 1'b1;
+                case (instruction[6:0])
+                    7'h03: begin
+                        registers[rd] <= inbox;
+                        if (!event_valid) pending <= 0;
+                    end
+                    7'h13: registers[rd] <= lhs + {{20{instruction[31]}},instruction[31:20]};
+                    7'h33: registers[rd] <= lhs ^ rhs;
+                    7'h23: checksum <= rhs;
+                    7'h6f: pc <= pc + instruction[24:22];
+                    default: pc <= 0;
+                endcase
+            end
+        end
+    end
+endmodule

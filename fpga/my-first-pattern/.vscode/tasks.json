@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Tang Nano: Build and Load C",
+      "dependsOrder": "sequence",
+      "dependsOn": ["Tang Nano: Build C", "Tang Nano: Load SRAM"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Tang Nano: Build C",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/build-room-cpu.ps1"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Tang Nano: Load SRAM",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+        "${workspaceFolder}/program-cpu.ps1", "-Sram", "-Bitstream",
+        "${workspaceFolder}/build/compact_full-13m5-classes-cpu-dsp/impl/pnr/compact_full.fs"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

@@ -14,6 +14,11 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
     wire sample, reset;
     wire authenticate;
     wire [63:0] expected_tag;
+    wire log_append, log_ready, array_request, cpu_array_start;
+    wire [15:0] cpu_array_seed;
+    wire [15:0] cpu_array_completed;
+    wire [31:0] array_status, cpu_array_value, cpu_array_checksum;
+    wire [3:0] cpu_array_index;
     reg [31:0] read_data;
     wire [5:0] safety_led_n;
     smartroom_top #(.EXTENDED(1), .CLOCK_HZ(13500000), .BIT_CLOCKS(117)) safety (
@@ -21,7 +26,8 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
         .uart_tx_pin(uart_tx_pin), .led_n(safety_led_n),
         .extension_addr(address), .extension_sample(sample),
         .extension_data(sample_data), .extension_reset(reset), .extension_read(read_data),
-        .extension_auth(authenticate), .extension_tag(expected_tag)
+        .extension_auth(authenticate), .extension_tag(expected_tag),
+        .extension_log(log_append), .extension_log_ready(log_ready), .extension_array(array_request)
     );
     wire [31:0] cpu0_data, cpu1_data;
     wire [7:0] cpu0_cycles, cpu1_cycles;
@@ -32,11 +38,19 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
     generate if (ROOM_CPU) begin : programmable
         wire firmware_led, cpu_halted;
         room_cpu_peripheral firmware(clk_half, reset, sample, sample_data,
-                                     cpu_status, cpu_checksum, firmware_led, cpu_halted);
+                                     cpu_status, cpu_checksum, firmware_led, cpu_halted,
+                                     array_request, sample_data[15:0], array_status,
+                                     cpu_array_value, cpu_array_index, cpu_array_start,
+                                     cpu_array_seed, cpu_array_checksum, cpu_array_completed);
         assign led_n = {safety_led_n[5:1], cpu_halted ? safety_led_n[0] : !firmware_led};
     end else begin : normal_leds
         assign cpu_status = 0;
         assign cpu_checksum = 0;
+        assign cpu_array_start = 0;
+        assign cpu_array_seed = 0;
+        assign cpu_array_index = 0;
+        assign cpu_array_checksum = 0;
+        assign cpu_array_completed = 0;
         assign led_n = safety_led_n;
     end endgenerate
 
@@ -44,6 +58,8 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
     reg start;
     wire busy, done;
     reg result_ready;
+    assign cpu_array_value = c_values[cpu_array_index*32 +: 32];
+    assign array_status = {30'b0, result_ready && !start, busy || start};
     reg hmac_start, hmac_ready;
     reg tag_valid, tag_checked, tag_accepted;
     wire hmac_done;
@@ -54,13 +70,29 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
     end else begin : no_buses
         assign bus_result = 0;
     end endgenerate
-    // Public bench key. Expose only the 64-bit wire tag used by the protocol.
+    // Public bench key. Both protocols share the same SHA engine.
     reg [23:0] hmac_sample;
-    hmac_sha256 #(.MAXMSG(3)) digest_engine (
+    reg [63:0] attendance_event;
+    reg [255:0] previous_mac;
+    reg [31:0] committed;
+    reg attendance_hash, dma_active;
+    reg [3:0] dma_word;
+    reg [31:0] attendance_ram [0:63];
+    wire [31:0] next_record = committed + 1'b1;
+    wire [351:0] dma_record = {mac, attendance_event, next_record};
+    assign log_ready = hmac_ready && !dma_active && committed != 32'hffffffff;
+    hmac_sha256 #(.MAXMSG(45)) digest_engine (
         .clk(clk_half), .rst_n(!reset), .start(hmac_start),
-        .key({32'h4a656665, 480'b0}), .msg(hmac_sample), .msg_len(6'd3),
+        .key({32'h4a656665, 480'b0}),
+        .msg(attendance_hash ? {8'h41, next_record, attendance_event, previous_mac} : {hmac_sample, 336'b0}),
+        .msg_len(attendance_hash ? 6'd45 : 6'd3),
         .mac(mac), .done(hmac_done)
     );
+    // Copy eleven words into the ring without CPU instructions. Publish the
+    // sequence only after the last word is written.
+    always @(posedge clk_half)
+        if (dma_active && !reset)
+            attendance_ram[{next_record[1:0], dma_word}] <= dma_record[dma_word*32 +: 32];
     reg [15:0] matrix_seed;
     always @(posedge clk_half) begin
         if (reset) begin
@@ -70,6 +102,12 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
             hmac_start <= 0;
             hmac_ready <= 1;
             hmac_sample <= 0;
+            attendance_event <= 0;
+            previous_mac <= 0;
+            committed <= 0;
+            attendance_hash <= 0;
+            dma_active <= 0;
+            dma_word <= 0;
             tag_valid <= 0;
             tag_checked <= 0;
             tag_accepted <= 0;
@@ -78,14 +116,35 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
             hmac_start <= 0;
             if (hmac_done) begin
                 hmac_ready <= 1;
-                tag_valid <= 1;
+                if (attendance_hash) begin
+                    dma_active <= 1;
+                    dma_word <= 0;
+                end else
+                    tag_valid <= 1;
+            end
+            if (dma_active) begin
+                if (dma_word == 4'd10) begin
+                    dma_active <= 0;
+                    previous_mac <= mac;
+                    committed <= next_record;
+                end else
+                    dma_word <= dma_word + 1'b1;
             end
             if (authenticate) begin
                 tag_checked <= 1;
                 tag_accepted <= tag_valid && expected_tag == mac[255:192];
                 tag_valid <= 0;
             end
-            if (sample && hmac_ready) begin
+            if (log_append) begin
+                attendance_event <= expected_tag;
+                attendance_hash <= 1;
+                hmac_start <= 1;
+                hmac_ready <= 0;
+                tag_valid <= 0;
+                tag_checked <= 0;
+                tag_accepted <= 0;
+            end else if (sample && hmac_ready && !dma_active) begin
+                attendance_hash <= 0;
                 hmac_sample <= sample_data;
                 hmac_start <= 1;
                 hmac_ready <= 0;
@@ -95,10 +154,10 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
             end
             if (done)
                 result_ready <= 1;
-            if (sample && !busy && !start) begin
+            if ((ROOM_CPU ? cpu_array_start : sample || array_request) && !busy && !start) begin
                 result_ready <= 0;
                 start <= 1;
-                matrix_seed <= sample_data[15:0];
+                matrix_seed <= ROOM_CPU ? cpu_array_seed : sample_data[15:0];
             end
         end
     end
@@ -120,7 +179,11 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
         assign class_status = 0;
     end endgenerate
     always @* begin
-        if (address[7:4] == 4'h4)
+        if (address[7:6] == 2'b10)
+            read_data = committed != 0 && !dma_active && address[3:0] <= 10 &&
+                        (committed >= 4 || (address[5:4] != 0 && {30'b0,address[5:4]} <= committed)) ?
+                        attendance_ram[address[5:0]] : 32'b0;
+        else if (address[7:4] == 4'h4)
             read_data = c_values[address[3:0]*32 +: 32];
         else if (address == 8'h58)
             read_data = mac[255:224];
@@ -134,11 +197,15 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
                 8'h53: read_data = {24'b0,cpu0_cycles};
                 8'h54: read_data = {24'b0,cpu1_cycles};
                 8'h55: read_data = {30'b0, tag_valid, hmac_ready};
-                8'h56: read_data = {26'b0, BUS_DEMOS != 0, bus_result};
+                8'h56: read_data = {25'b0, 1'b1, BUS_DEMOS != 0, bus_result};
                 8'h57: read_data = {29'b0, tag_valid, tag_checked, tag_accepted};
                 8'h5a: read_data = class_status;
                 8'h5b: read_data = cpu_status;
                 8'h5c: read_data = cpu_checksum;
+                8'h5d: read_data = committed;
+                8'h5e: read_data = {16'h4154, 15'b0, log_ready};
+                8'h5f: read_data = cpu_array_checksum;
+                8'h60: read_data = {16'h4350, cpu_array_completed};
                 default: read_data = 0;
             endcase
         end

@@ -18,6 +18,10 @@
 | 5A | Class-result marker `0x434C` in bits 31:16, ready in bit 8, four two-bit labels in bits 7:0 |
 | 5B | Programmable CPU marker `0x5256` in bits 31:16, LED transitions in bits 15:8, halt in bit 1, LED in bit 0 |
 | 5C | Checksum written by the C firmware |
+| 5D–5E | Attendance sequence and attendance ready marker |
+| 5F | Checksum computed by the RISC-V from all 16 array scores |
+| 60 | CPU-array marker `0x4350` in bits 31:16 and last processed request number in bits 15:0 |
+| 80–BF | Four attendance DMA record slots |
 
 Outputs from low to high are door, fan, lights, egress, emergency, warning,
 fail-safe and heartbeat qualified. Events are elapsed milliseconds (four

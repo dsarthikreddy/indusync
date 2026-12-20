@@ -13,6 +13,8 @@ if {$cpu} {
 }
 set dsp [expr {$cpu && [info exists ::env(SMARTROOM_CPU_DSP)] && $::env(SMARTROOM_CPU_DSP) eq "1"}]
 if {$dsp} { append output "-dsp" }
+set external_uart [expr {[info exists ::env(SMARTROOM_ESP32_UART)] && $::env(SMARTROOM_ESP32_UART) eq "1"}]
+if {$external_uart} { append output "-esp32" }
 file mkdir $output
 cd $output
 if {$cpu} {
@@ -39,11 +41,24 @@ if {$cpu} {
     add_file $root/rtl/compact_room.sv
 }
 add_file $root/rtl/compact_buses.sv
-foreach peripheral {spi_master i2c_master can_node eth_mac hss_link} {
+foreach peripheral {spi_master i2c_master} {
     add_file $edge/$peripheral.sv
 }
 add_file $edge/sha256_core.sv
 add_file $edge/hmac_sha256.sv
-add_file $root/rtl/tang_nano_9k.cst
+if {$external_uart} {
+    set source [open $root/rtl/tang_nano_9k.cst r]
+    set constraints [read $source]
+    close $source
+    set target [open $output/tang_nano_9k_esp32.cst w]
+    puts -nonewline $target [string map {
+        {IO_LOC "uart_rx_pin" 18;} {IO_LOC "uart_rx_pin" 25;}
+        {IO_LOC "uart_tx_pin" 17;} {IO_LOC "uart_tx_pin" 26;}
+    } $constraints]
+    close $target
+    add_file $output/tang_nano_9k_esp32.cst
+} else {
+    add_file $root/rtl/tang_nano_9k.cst
+}
 add_file $root/rtl/compact.sdc
 run all

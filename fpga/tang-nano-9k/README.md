@@ -45,3 +45,9 @@ and passes 13.5 MHz timing. The four labels come from synthetic inputs.
 External sensors and actuators are outside this USB demo. Read the
 [build and simulation guide](ROOM_CPU.md) to change the C program, run the
 single-cycle and pipelined tests, or reproduce the ASIC synthesis.
+
+For the local development build with the attendance ring, HMAC chain,
+and SPI/I²C loopbacks, see the [attendance bench guide](ATTENDANCE.md).
+
+For firmware-driven array control and the six board experiments, see the
+[CPU array guide](CPU_ARRAY.md).
