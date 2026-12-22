@@ -1,5 +1,8 @@
 # Start here — FPGA and C on the Tang Nano 9K
 
+See the [project file guide](../START_HERE.md) for direct links to each
+launcher and source file, or open the [saved test results](evidence/README.md).
+
 ## Run it in three steps
 
 1. On the indusync GitHub page, click **Code → Download ZIP**. Extract the
@@ -52,5 +55,6 @@ with the editor's usual Run button.
 [attendance and watchdog](tang-nano-9k/ATTENDANCE.md),
 [ESP32 wiring](tang-nano-9k/ESP32_SETUP.md), and
 [official RV32I test results](tang-nano-9k/verification/arch-test/README.md).
-The current USB and ESP32 images use 7,429 logic resources. Wired
-ESP32 validation requires connecting both boards.
+The updated USB and ESP32 images each use 7,591 logic resources and
+pass routed timing at 13.5 MHz. The updated USB image passed on the
+Tang Nano. The updated ESP32 image still needs the wired board test.

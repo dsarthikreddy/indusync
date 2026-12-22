@@ -1,0 +1,6 @@
+Testing SmartRoom on COM9 at 115200 baud. Leave S1 released until prompted.
+[PASS 1/4] USB UART returned a valid SmartRoom status (W).
+[PASS 2/4] Heartbeat accepted. R means ready.
+[PASS 3/4] Watchdog expired between 1.98 and 2.13 seconds. W means heartbeat missing.
+[PASS 4/4] A fresh heartbeat restored ready.
+Complete: 4/4 checks passed. The port is closed. LED2 should return after about two seconds.

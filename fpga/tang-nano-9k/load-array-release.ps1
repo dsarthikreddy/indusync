@@ -1,4 +1,4 @@
-param([ValidateSet('usb','esp32')][string]$Profile = 'usb')
+param([ValidateSet('usb','esp32','updated-usb','updated-esp32')][string]$Profile = 'usb')
 $ErrorActionPreference = 'Stop'
 $stem = Join-Path $PSScriptRoot "release/cpu-array-$Profile"
 $image = "$stem.fs"

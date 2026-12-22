@@ -33,8 +33,15 @@ public:
         if (!count(previous) || previous == UINT32_MAX ||
             !exchange(0x15, event, 8, nullptr, 0))
             return 0;
-        uint32_t cursor;
-        return count(cursor) && cursor == previous + 1 ? cursor : 0;
+        const uint32_t start = millis();
+        do {
+            uint32_t cursor;
+            if (!count(cursor)) return 0;
+            if (cursor == previous + 1) return cursor;
+            if (cursor != previous) return 0;
+            delay(1);
+        } while (uint32_t(millis() - start) < 30);
+        return 0;
     }
 
     bool count(uint32_t &result) {

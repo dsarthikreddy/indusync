@@ -1,0 +1,35 @@
+#-----------------------------------------------------------
+# xsim v2026.1 (64-bit)
+# SW Build 6511674 on Tue Jun 16 11:02:23 MDT 2026
+# IP Build 6504888 on Tue Jun 09 09:05:25 MDT 2026
+# SharedData Build 6501428 on Mon Jun 08 17:34:18 MDT 2026
+# Start of session at: Tue Dec 22 15:35:53 2026
+# Process ID         : 29412
+# Current directory  : fpga/tang-nano-9k/build/interface-sim
+# Command line       : xsim.exe -log result.log -mode tcl -source {xsim.dir/io_test/xsim_script.tcl}
+# Log file           : fpga/tang-nano-9k/build/interface-sim/result.log
+# Journal file       : fpga/tang-nano-9k/build/interface-sim\xsim.jou
+# Running On         : LAPTOP-TRS923VK
+# Platform           : Windows 11
+# Operating System   : 26300
+# Processor Detail   : 12th Gen Intel(R) Core(TM) i5-12450HX
+# CPU Frequency      : 2688 MHz
+# CPU Physical cores : 8
+# CPU Logical cores  : 12
+# Host memory        : 12578 MB
+# Swap memory        : 10200 MB
+# Total Virtual      : 22779 MB
+# Available Virtual  : 4746 MB
+#-----------------------------------------------------------
+source xsim.dir/io_test/xsim_script.tcl
+# xsim {io_test} -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+PASS I2C: address + write, START/STOP, delayed second byte, address/data NACK and retry
+PASS SPI: 256 independent MOSI/MISO pairs, mode 0 clock, order and done
+PASS UART TX: 256 independently decoded 8N1 bytes
+PASS UART RX: 256 back-to-back bytes, false start, bad stop, break and recovery
+PASS interface simulation
+$finish called at time : 3043880 ns : File "fpga/tang-nano-9k/sim/tb_interfaces.sv" Line 156
+exit
+INFO: [Common 17-206] Exiting xsim at Tue Dec 22 15:35:56 2026...

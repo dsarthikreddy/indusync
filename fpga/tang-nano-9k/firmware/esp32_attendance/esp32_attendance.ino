@@ -46,9 +46,18 @@ void loop() {
                 if (linkUp) Serial.println("LINK UP: ESP32-S3 <-> Tang Nano 9K");
             }
             if (goodBeats < 5) ++goodBeats;
-            if (linkUp && recoveryPending && goodBeats == 5 && fpga.recover()) {
-                recoveryPending = false;
-                printStatus();
+            if (linkUp && goodBeats == 5) {
+                uint8_t mode, outputs;
+                if (fpga.roomStatus(mode, outputs)) {
+                    // A reset on the FPGA alone can clear bench mode without
+                    // making a heartbeat exchange fail on the ESP32.
+                    if (mode == 6 || (mode == 5 && (outputs & 0x80))) recoveryPending = true;
+                    if (recoveryPending && (outputs & 0x80) &&
+                        fpga.enableBench() && fpga.recover()) {
+                        recoveryPending = false;
+                        printStatus();
+                    }
+                }
             }
         } else {
             if (linkUp) Serial.println("LINK DOWN: waiting for FPGA");

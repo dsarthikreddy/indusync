@@ -37,6 +37,10 @@ With the Tang plugged in, close Gowin Programmer and double-click
 The loader uses SRAM. After a Tang power cycle, run the loader again
 to use the header UART.
 
+To use the newer included image, double-click **Load Updated ESP32 FPGA Demo.cmd**.
+After editing RTL, build with `build-room-cpu.ps1 -Esp32` and load your
+local build with `load-esp32-fpga.ps1 -LocalBuild` from PowerShell.
+
 ## 3. Upload the test sketch and see the output
 
 Use a spare ESP32-S3 if you want the classroom ESP32 firmware to keep
@@ -64,8 +68,12 @@ If a send is uncertain, the sketch reports it without retrying blindly.
 The camera and attendance firmware is a separate application. Its callback
 has not been switched to the bench sender.
 
-The wired CPU-array build routed at 7,429 logic resources and passed
-13.5 MHz timing. It uses the verified RX 25 and TX 26 pin assignment.
-The ESP32 sketch compiled. The CPU-array experiments passed on the Tang
-Nano's USB profile. A live wired test requires the three jumpers and
-an ESP32-S3.
+For a reconnect check, establish **NORMAL**, then tap S2 on the Tang Nano
+while leaving the ESP32 running. After the FPGA restarts, check for
+**NORMAL** with `s`, then send `a` and `x` again. This exercises recovery
+when only the FPGA restarts. Use synthetic events. The attendance ring
+starts fresh after a reset.
+
+The Gowin wired profile uses RX 25 and TX 26. The live wired test requires
+the three jumpers and an ESP32-S3. The normal InduSync ESP32 classroom
+application and the bench sketch have separate upload targets.

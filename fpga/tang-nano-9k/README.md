@@ -19,6 +19,16 @@ classroom warning and emergency logic.
    communication loopbacks. It also tests door timing, watchdog timeout,
    exit, emergency and recovery using simulated inputs.
 
+## Show DMA and priority scheduling
+
+Double-click **Show DMA and Scheduler.cmd** for a USB-only board test.
+Open **build → dma-scheduler → Viva.html** to replay the results.
+The launcher restores the classroom image in SRAM and leaves flash unchanged.
+See the [short viva guide](DMA_SCHEDULER.md).
+
+The [SPI, I²C and USB UART guide](INTERFACES.md) covers the separate
+interface test launcher and its saved byte-by-byte results.
+
 ## Install the FPGA image once
 
 Install Gowin Programmer and the USB debugger driver. The script uses

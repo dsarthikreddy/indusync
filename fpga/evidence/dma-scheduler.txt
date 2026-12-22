@@ -1,0 +1,65 @@
+InduSync | Tang Nano 9K | USB bench only | Synthetic events
+
+2026-12-22T15:47:55 COM9 preflight
+
+USB serial port available. Keep USB connected.
+
+2026-12-22T15:48:01 COM9 run
+
+
+
+1 / EVENT SCHEDULER   |   Read the actual FPGA event queue
+
+PASS Exit + denied entry together  |  EXIT > ACCESS > SAMPLE
+
+PASS Hazard input  |  SAMPLE > EMERGENCY > FAULT CHANGE > MODE CHANGE
+
+PASS EMERGENCY overrides FAILSAFE for logical exit
+
+PASS 40 events into 32 places | newest 32 in order, queue emptied
+
+PASS Heartbeat + recovery  |  FAULT CHANGE > RECOVER > MODE CHANGE
+
+PASS Heartbeat stopped  |  FAILSAFE > FAULT CHANGE > MODE CHANGE
+
+PASS Heartbeat restarted  |  FAULT CHANGE > FAULT CHANGE > FAULT CHANGE > MODE CHANGE > RECOVER > MODE CHANGE
+
+PASS 8/8 event types | NORMAL > FAILSAFE > RECOVERY > NORMAL
+
+
+
+2 / ATTENDANCE DMA   |   Read the actual four FPGA memory slots
+
+  ROOM #1  ->  slot 1   data + HMAC OK
+
+  ROOM #2  ->  slot 2   data + HMAC OK
+
+  ROOM #3  ->  slot 3   data + HMAC OK
+
+  ROOM #4  ->  slot 0   data + HMAC OK
+
+  ROOM #5  ->  slot 1   data + HMAC OK   replaces #1
+
+  ROOM #6  ->  slot 2   data + HMAC OK   replaces #2
+
+  After  6: oldest to newest  3  4  5  6
+
+  After 16: oldest to newest  13  14  15  16
+
+  After 32: oldest to newest  29  30  31  32
+
+  After 48: oldest to newest  45  46  47  48
+
+  After 64: oldest to newest  61  62  63  64
+
+PASS 64/64 records | 11 words each | data and HMAC matched Python
+
+PASS Laptop caught edit, middle deletion and tail deletion using checkpoint
+
+PASS Writing disabled after test-off
+
+DMA AND SCHEDULER BOARD TESTS PASSED
+
+2026-12-22T15:48:14 COM9 restored
+
+PASS Original classroom image responding, bench mode OFF

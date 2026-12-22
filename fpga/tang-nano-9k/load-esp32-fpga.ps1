@@ -6,6 +6,9 @@ if (!$LocalBuild) {
     return
 }
 $pnr = Join-Path $PSScriptRoot 'build/compact_full-13m5-classes-cpu-dsp-esp32/impl/pnr'
+if (!(Test-Path -LiteralPath "$pnr/compact_full.fs")) {
+    throw 'Run build-room-cpu.ps1 -Esp32 to create the updated wired image first.'
+}
 $report = Get-Content -Raw "$pnr/compact_full.rpt.txt"
 $timing = Get-Content -Raw "$pnr/compact_full_tr_content.html"
 if ($report -notmatch '(?m)^\s*Logic\s+\|\s*(\d+)/8640' -or [int]$Matches[1] -ge 8600) {
