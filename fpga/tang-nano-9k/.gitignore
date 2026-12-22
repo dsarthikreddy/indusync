@@ -1,4 +1,5 @@
 /build/
-/impl/
+/impl/*
+!/impl/InduSync_process_config.json
 *.gprj.user
 __pycache__/

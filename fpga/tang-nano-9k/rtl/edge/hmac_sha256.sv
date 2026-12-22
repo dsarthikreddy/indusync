@@ -2,7 +2,8 @@
 // This is exactly the check the ESP32 does for visitor QR passes (make_pass.py: HMAC-SHA256, first 12 hex chars).
 `timescale 1ns/1ps
 module hmac_sha256 #(
-  parameter int MAXMSG = 55                       // single-block inner message (55 bytes + padding)
+  parameter int MAXMSG = 55,                      // single-block inner message (55 bytes + padding)
+  parameter bit HOLD_KEY_AT_SOURCE = 0             // caller holds key stable until done
 )(
   input  logic                clk,
   input  logic                rst_n,
@@ -49,13 +50,16 @@ module hmac_sha256 #(
       done <= 1'b0;
       core_start <= 1'b0;
       if (start && !busy) begin                      // phase 0: H(IV, key ^ ipad)
-        key_q <= key; msg_q <= msg; len_q <= msg_len;
+        if (!HOLD_KEY_AT_SOURCE) key_q <= key;
+        msg_q <= msg; len_q <= msg_len;
         core_hin <= IV; core_blk <= key ^ {64{8'h36}}; core_start <= 1'b1;
         phase <= 2'd0; busy <= 1'b1;
       end else if (busy && core_done) begin
         case (phase)
           2'd0: begin chain <= core_hout; core_hin <= core_hout; core_blk <= blk_msg; core_start <= 1'b1; phase <= 2'd1; end
-          2'd1: begin inner <= core_hout; core_hin <= IV; core_blk <= key_q ^ {64{8'h5c}}; core_start <= 1'b1; phase <= 2'd2; end
+        2'd1: begin inner <= core_hout; core_hin <= IV;
+                    core_blk <= (HOLD_KEY_AT_SOURCE ? key : key_q) ^ {64{8'h5c}};
+                    core_start <= 1'b1; phase <= 2'd2; end
           2'd2: begin chain <= core_hout; core_hin <= core_hout;
                       core_blk <= {inner, 8'h80, 184'd0, 64'd768}; core_start <= 1'b1; phase <= 2'd3; end
           default: begin mac <= core_hout; done <= 1'b1; busy <= 1'b0; end

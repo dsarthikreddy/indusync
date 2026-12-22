@@ -3,6 +3,12 @@
 See the [project file guide](../START_HERE.md) for direct links to each
 launcher and source file, or open the [saved test results](evidence/README.md).
 
+**Building the full USB SoC in Gowin IDE?** Open
+[InduSync.gprj](tang-nano-9k/InduSync.gprj) and follow
+[the build steps](tang-nano-9k/README.md#build-the-whole-usb-soc-in-gowin-ide).
+To run the new USB dashboard checks using a bundled image, use
+[Check Dashboard and Memory.cmd](tang-nano-9k/Check%20Dashboard%20and%20Memory.cmd).
+
 **Checking a board with the integrated startup image?** Double-click
 **Check Integrated Startup.cmd** in **tang-nano-9k**. See the
 [startup and original backup guide](tang-nano-9k/CPU_INTEGRATION.md).

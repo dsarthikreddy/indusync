@@ -3,9 +3,32 @@
 #define ROOM ((volatile uint32_t *)0x100u)
 #define SCORES ((volatile uint32_t *)0x140u)
 
-// Entry point at ROM address zero. The firmware has no stack dependencies.
-void __attribute__((section(".text.start"), noreturn)) room_start(void)
+// Link this probe at byte address 0x200, outside the old 256-byte ROM.
+static uint32_t __attribute__((section(".room_probe"), noinline, noclone)) rom_probe(void)
 {
+    __asm__ volatile ("" ::: "memory");
+    return 1;
+}
+
+// Reset enters at ROM address zero. Set the stack above the 128-byte
+// scratch RAM before entering ordinary C code.
+void __attribute__((naked, section(".room_boot"), noreturn)) room_boot(void)
+{
+    __asm__ volatile ("li sp, 128\n"
+                      "j room_start\n");
+}
+
+void __attribute__((noreturn, used)) room_start(void)
+{
+    // Exercise both halves and make sure byte 0x40 doesn't alias byte 0.
+    __asm__ volatile ("sw zero, 0(zero)\n"
+                      "li t0, 0x5a\n"
+                      "sw t0, 64(zero)" ::: "t0", "memory");
+    uint32_t low, high;
+    __asm__ volatile ("lw %0, 0(zero)\n"
+                      "lw %1, 64(zero)"
+                      : "=r"(low), "=r"(high) :: "memory");
+    ROOM[15] = rom_probe() | ((low == 0 && high == 0x5a) ? 2u : 0u);
     uint32_t processed = 0;
     uint32_t prior_sample = 0;
     for (;;) {

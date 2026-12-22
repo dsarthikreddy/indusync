@@ -5,6 +5,19 @@ RISC-V CPU runs a C program that blinks an LED and checks sample messages.
 The FPGA also runs two small event engines, a 4×4 scoring array, and
 classroom warning and emergency logic.
 
+## Build the whole USB SoC in Gowin IDE
+
+1. Select **File → Open Project** and open [InduSync.gprj](InduSync.gprj).
+2. In **Process**, right-click **Place & Route** and choose **Rerun All**.
+3. The resulting bitstream is **impl → pnr → InduSync.fs**.
+
+Keep the full project folder together. This project includes
+`room_cpu.mem`, a compiled copy of the demo firmware for the RISC-V boot
+ROM. Gowin can build using that copy directly. To update it after editing
+`firmware/room_cpu.c`, use the existing firmware build script and copy
+`build/room-cpu-firmware/room_cpu.mem` over the project-root copy.
+The IDE build does not program the board.
+
 ## Show the demo in three steps
 
 1. Plug the **Tang Nano 9K** into your Windows laptop with a USB data cable.
@@ -28,6 +41,10 @@ See the [short viva guide](DMA_SCHEDULER.md).
 
 See [RISC-V integration](CPU_INTEGRATION.md) for the CPU-controlled
 loopbacks, array score gap, and CPU snapshots of room and DMA status.
+See the [matrix and journal lab](UPGRADE_LAB.md) for the separate
+1 KB ROM, user-supplied matrices and protected attendance session.
+See the [display and memory lab](DISPLAY_MEMORY.md) for the dashboard,
+128-byte CPU SRAM, and saved accent setting.
 
 The [SPI, I²C and USB UART guide](INTERFACES.md) covers the separate
 interface test launcher and its saved byte-by-byte results.

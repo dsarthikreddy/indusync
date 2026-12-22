@@ -6,9 +6,12 @@ On GitHub, open **Code** and press **T** or click **Go to file**. Type part of a
 
 | I want to… | Open this |
 | --- | --- |
+| Open the entire SoC in Gowin IDE | [InduSync.gprj](fpga/tang-nano-9k/InduSync.gprj) · [What to click](fpga/tang-nano-9k/README.md#build-the-whole-usb-soc-in-gowin-ide) |
+| See the FPGA dashboard and test the memory | [Display and memory guide](fpga/tang-nano-9k/DISPLAY_MEMORY.md) · [Windows launcher](fpga/tang-nano-9k/Check%20Dashboard%20and%20Memory.cmd) · [Saved output](fpga/evidence/dashboard.html) |
+| Try custom matrices and the attendance journal | [Array and journal guide](fpga/tang-nano-9k/UPGRADE_LAB.md) · [Windows launcher](fpga/tang-nano-9k/Test%20Matrix%20and%20Safe%20Journal.cmd) |
 | Start with the FPGA or write my first C program | [FPGA beginner guide](fpga/README.md) · [Editable C source](fpga/my-first-pattern/firmware/room_cpu.c) |
 | Test only DMA by typing my own practice messages | [Attendance guide](fpga/tang-nano-9k/ATTENDANCE.md) · [Windows launcher](fpga/tang-nano-9k/Test%20Only%20DMA.cmd) · [Python test](fpga/tang-nano-9k/tools/manual_dma.py) |
-| Show the actual DMA circuit | [DMA memory write in Verilog](fpga/tang-nano-9k/rtl/compact_room.sv#L95) |
+| Show the actual DMA circuit | [DMA memory write in SystemVerilog](fpga/tang-nano-9k/rtl/compact_room.sv#L173) |
 | Test the priority scheduler | [Viva guide](fpga/tang-nano-9k/DMA_SCHEDULER.md) · [Windows launcher](fpga/tang-nano-9k/Show%20DMA%20and%20Scheduler.cmd) · [Scheduler Verilog](fpga/tang-nano-9k/rtl/priority_events.v) |
 | Run the scheduler by itself | [Standalone USB scheduler lab](fpga/tang-nano-9k/scheduler-lab/README.md) |
 | Test SPI, I²C and USB UART | [Interface guide](fpga/tang-nano-9k/INTERFACES.md) · [Windows launcher](fpga/tang-nano-9k/Show%20SPI%20I2C%20UART%20Demo.cmd) |

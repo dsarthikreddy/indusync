@@ -15,6 +15,8 @@ set dsp [expr {$cpu && [info exists ::env(SMARTROOM_CPU_DSP)] && $::env(SMARTROO
 if {$dsp} { append output "-dsp" }
 set external_uart [expr {[info exists ::env(SMARTROOM_ESP32_UART)] && $::env(SMARTROOM_ESP32_UART) eq "1"}]
 if {$external_uart} { append output "-esp32" }
+set hdmi [expr {$cpu && [info exists ::env(SMARTROOM_HDMI)] && $::env(SMARTROOM_HDMI) eq "1"}]
+if {$hdmi} { append output "-hdmi" }
 file mkdir $output
 cd $output
 if {$cpu} {
@@ -22,6 +24,7 @@ if {$cpu} {
     set wrapper [open $output/cpu_profile.sv w]
     puts $wrapper {`define SMARTROOM_PROGRAMMABLE_CPU}
     if {$dsp} { puts $wrapper {`define SMARTROOM_CPU_DSP} }
+    if {$hdmi} { puts $wrapper {`define SMARTROOM_HDMI} }
     puts $wrapper "`include \"$root/rtl/compact_room.sv\""
     close $wrapper
 }
@@ -46,19 +49,39 @@ foreach peripheral {spi_master i2c_master} {
 }
 add_file $edge/sha256_core.sv
 add_file $edge/hmac_sha256.sv
-if {$external_uart} {
+if {$external_uart || $hdmi} {
     set source [open $root/rtl/tang_nano_9k.cst r]
     set constraints [read $source]
     close $source
-    set target [open $output/tang_nano_9k_esp32.cst w]
-    puts -nonewline $target [string map {
+    if {$external_uart} {
+        set constraints [string map {
         {IO_LOC "uart_rx_pin" 18;} {IO_LOC "uart_rx_pin" 25;}
         {IO_LOC "uart_tx_pin" 17;} {IO_LOC "uart_tx_pin" 26;}
-    } $constraints]
+        } $constraints]
+    }
+    set target [open $output/tang_nano_profile.cst w]
+    puts $target $constraints
+    if {$hdmi} {
+        set extra [open $root/rtl/tang_nano_9k_hdmi.cst r]
+        puts $target [read $extra]
+        close $extra
+    }
     close $target
-    add_file $output/tang_nano_9k_esp32.cst
+    add_file $output/tang_nano_profile.cst
 } else {
     add_file $root/rtl/tang_nano_9k.cst
 }
-add_file $root/rtl/compact.sdc
+if {$hdmi} {
+    add_file $root/rtl/dashboard_video.sv
+    set target [open $output/profile.sdc w]
+    foreach sdc {compact.sdc dashboard_video.sdc} {
+        set source [open $root/rtl/$sdc r]
+        puts $target [read $source]
+        close $source
+    }
+    close $target
+    add_file $output/profile.sdc
+} else {
+    add_file $root/rtl/compact.sdc
+}
 run all

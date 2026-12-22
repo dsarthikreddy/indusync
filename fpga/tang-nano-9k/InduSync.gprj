@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE gowin-fpga-project>
+<Project>
+    <Template>FPGA</Template>
+    <Version>5</Version>
+    <Device name="GW1NR-9C" pn="GW1NR-LV9QN88PC6/I5">gw1nr9c-004</Device>
+    <FileList>
+        <File path="rtl/uart.v" type="file.verilog" enable="1"/>
+        <File path="rtl/byte_fifo.v" type="file.verilog" enable="1"/>
+        <File path="rtl/packet_uart.v" type="file.verilog" enable="1"/>
+        <File path="rtl/priority_events.v" type="file.verilog" enable="1"/>
+        <File path="rtl/smartroom_top.v" type="file.verilog" enable="1"/>
+        <File path="indusync_profile.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/room_rv32i.v" type="file.verilog" enable="1"/>
+        <File path="rtl/room_cpu_peripheral.v" type="file.verilog" enable="1"/>
+        <File path="rtl/compact_buses.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/edge/spi_master.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/edge/i2c_master.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/edge/sha256_core.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/edge/hmac_sha256.sv" type="file.verilog" enable="1"/>
+        <File path="rtl/tang_nano_9k.cst" type="file.cst" enable="1"/>
+        <File path="rtl/compact.sdc" type="file.sdc" enable="1"/>
+    </FileList>
+</Project>

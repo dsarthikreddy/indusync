@@ -29,6 +29,10 @@ module smartroom_top #(
     output wire extension_array,
     output wire extension_blink,
     output wire [16:0] extension_health,
+    output wire [7:0] extension_command,
+    output wire extension_write,
+    input wire extension_write_ready,
+    input wire extension_sample_ready,
     input wire extension_log_ready,
     input wire [31:0] extension_read
 );
@@ -120,6 +124,7 @@ module smartroom_top #(
     wire write_enabled = BUILD == 2 && BENCH && test_enabled;
     wire heartbeat = request && command == 8'h10 && length == 1 && payload[7:0] <= 1 && BUILD == 2;
     wire sample = request && command == 8'h11 && length == 3 && write_enabled &&
+                  (EXTENDED == 0 || extension_sample_ready) &&
                   payload[15:8] <= 125 && payload[23:17] == 0;
     assign extension_addr = payload[7:0];
     assign extension_sample = sample;
@@ -155,6 +160,9 @@ module smartroom_top #(
     reg [7:0] command_error;
     assign extension_log = request && command == 8'h15 && command_error == 0;
     assign extension_array = request && command == 8'h16 && command_error == 0;
+    assign extension_command = command;
+    assign extension_write = request && (command >= 23 && command <= 27 || command == 30) &&
+                             command_error == 0;
     wire invalid_command = request && (command_error == 2 || command_error == 3 ||
                                        (command_error == 6 && command != 8'h11));
     wire invalid_sample = request && command == 8'h11 && command_error == 6;
@@ -168,11 +176,12 @@ module smartroom_top #(
     reg [63:0] events [0:31];
     reg [4:0] event_head, event_tail;
     reg [5:0] event_count;
+    reg [15:0] event_lost;
     assign extension_blink = elapsed_ms[9];
     assign extension_health = {mode, outputs, event_count};
     reg [15:0] last_faults;
     reg [2:0] last_mode;
-    wire pop_event = request && command == 6 && length == 0 && event_count != 0;
+    wire pop_event = request && (command == 6 || command == 29) && command_error == 0;
     wire [7:0] event_requests = {request && command == 19 && recover, last_mode != mode,
                                  sample, entry || (sample && payload[1]),
                                  (last_faults ^ live_faults) != 0,
@@ -200,9 +209,11 @@ module smartroom_top #(
             9: reg_read = {22'b0, tx_count, rx_count};
             10: reg_read = {31'b0, test_enabled};
             11: reg_read = {16'b0, sticky_faults};
+            12: reg_read = {16'b0, event_lost};
             default: begin
                 reg_read = EXTENDED ? extension_read : 32'b0;
-                addr_valid = EXTENDED != 0 && ((payload[7:0] >= 8'h40 && payload[7:0] <= 8'h63) ||
+                addr_valid = EXTENDED != 0 && ((payload[7:0] >= 8'h40 && payload[7:0] <= 8'h68) ||
+                                                payload[7:3] == 5'b01110 ||
                                                 payload[7:6] == 2'b10);
             end
         endcase
@@ -215,17 +226,25 @@ module smartroom_top #(
             7,16,18: if (length != 1) command_error = 2;
             17: if (length != 3) command_error = 2;
             22: if (length != 2) command_error = 2;
-            20,21: if (length != 8) command_error = 2;
+            20,21,23,24,25: if (length != 8) command_error = 2;
+            26: if (length != 0) command_error = 2;
+            27: if (length != 4) command_error = 2;
+            28: if (length != 0) command_error = 2;
+            29: if (length != 8) command_error = 2;
+            30: if (length != 1) command_error = 2;
             default: command_error = 3;
         endcase
         if (command_error == 0) begin
             if ((command == 16 && BUILD != 2) ||
                 (command == 18 && (BUILD != 2 || !BENCH)) ||
                 ((command == 17 || command == 19) && !write_enabled) ||
-                ((command == 20 || command == 21 || command == 22) && (EXTENDED == 0 || !write_enabled)))
+                (command >= 20 && command <= 30 && (EXTENDED == 0 || !write_enabled)))
                 command_error = 4;
-            else if ((command == 6 && event_count == 0) || (command == 19 && !recover) ||
-                     (command == 21 && !extension_log_ready))
+            else if (((command == 6 || command == 28 || command == 29) && event_count == 0) ||
+                     (command == 29 && payload != events[event_head]) || (command == 19 && !recover) ||
+                     (command == 21 && !extension_log_ready) ||
+                     (EXTENDED != 0 && (command == 17 || command == 22) && !extension_sample_ready) ||
+                     ((command >= 23 && command <= 27 || command == 30) && !extension_write_ready))
                 command_error = 5;
             else if ((command == 7 && !addr_valid) || (command == 17 && !sample) ||
                      ((command == 16 || command == 18) && payload[7:0] > 1))
@@ -246,7 +265,7 @@ module smartroom_top #(
             startup_age <= 0; hb_seen <= 0; hb_value <= 0; hb_good <= 0; ever_qualified <= 0;
             critical_latch <= 0; emergency_latch <= 0; sticky_faults <= 0; fault_count <= 0;
             response_id <= 0; response_length <= 0; response_data <= 0;
-            event_head <= 0; event_tail <= 0; event_count <= 0;
+            event_head <= 0; event_tail <= 0; event_count <= 0; event_lost <= 0;
             last_faults <= 0; last_mode <= RESET_MODE;
         end else begin
             last_faults <= live_faults;
@@ -315,6 +334,8 @@ module smartroom_top #(
             end
             if (pop_event || (push_event && event_count == 32))
                 event_head <= event_head + 1'b1;
+            if (push_event && !pop_event && event_count == 32 && event_lost != 16'hffff)
+                event_lost <= event_lost + 1'b1;
             if (push_event && !pop_event && event_count != 32)
                 event_count <= event_count + 1'b1;
             else if (!push_event && pop_event)
@@ -335,9 +356,10 @@ module smartroom_top #(
                         3: response_data <= {58'b0, event_count};
                         4: response_data <= {61'b0, mode};
                         5: response_data <= {56'b0, outputs};
-                        6: begin response_length <= 8; response_data <= events[event_head]; end
+                        6,28: begin response_length <= 8; response_data <= events[event_head]; end
+                        29,30: response_length <= 0;
                         7: response_data <= {32'b0, reg_read};
-                        16,17,18,19,20,21,22: begin
+                        16,17,18,19,20,21,22,23,24,25,26,27: begin
                             response_length <= 0;
                             if (command == 18) test_enabled <= payload[0];
                         end

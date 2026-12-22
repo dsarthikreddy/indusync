@@ -1,0 +1,32 @@
+InduSync USB dashboard and memory lab
+Synthetic USB test inputs on Tang Nano 9K
+
+Tang Nano 9K | 8352 logic | A6B7211B0EE093F6FB220F81FAC423B00F52465C0FB4A5DCFBBB964FF8271D1A
+Room checks passed: warning, timed door close and heartbeat failsafe.
+Room checks passed: simulated exit, emergency priority and recovery.
+CPU DEMO PASSED
+PASS 1,024-byte ROM: CPU ran the probe at address 0x200
+PASS 18 programmable matrices, signed extremes and legacy scores
+PASS eight protected attendance records survived reopen and ring reuse
+PASS FPGA refused overwrite and rejected the wrong acknowledgment
+PASS saved 32 room events before popping; 59 earlier overwrites were counted
+PASS independent checkpoint matches the journal and detects truncation
+ALL UPGRADE BOARD TESTS PASSED
+PASS CPU executed its extended-ROM probe and read both SRAM banks
+PASS saved dashboard settings on disk and reapplied them over USB
+PASS FPGA rendered the expected accent into the USB dashboard
+PASS display and memory checks
+PASS integrated image, CPU LED, 16 array scores, and score gap 16
+
+PASS Exit + denied entry together  |  EXIT > ACCESS > SAMPLE
+PASS Hazard input  |  SAMPLE > EMERGENCY > FAULT CHANGE > MODE CHANGE
+PASS EMERGENCY overrides FAILSAFE for logical exit
+PASS 40 events into 32 places | newest 32 in order, queue emptied
+PASS Heartbeat + recovery  |  FAULT CHANGE > RECOVER > MODE CHANGE
+PASS Heartbeat stopped  |  FAILSAFE > FAULT CHANGE > MODE CHANGE
+PASS Heartbeat restarted  |  FAULT CHANGE > FAULT CHANGE > FAULT CHANGE > MODE CHANGE > RECOVER > MODE CHANGE
+PASS 8/8 event types | NORMAL > FAILSAFE > RECOVERY > NORMAL
+PASS 64/64 records | 11 words each | data and HMAC matched Python
+PASS Laptop caught edit, middle deletion and tail deletion using checkpoint
+PASS Writing disabled after test-off
+DMA AND SCHEDULER BOARD TESTS PASSED
