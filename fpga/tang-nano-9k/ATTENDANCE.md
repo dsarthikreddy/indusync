@@ -1,5 +1,16 @@
 # Attendance and watchdog bench demo
 
+## Try the DMA by typing your own practice messages
+
+On Windows, connect the Tang Nano by USB and close serial viewers.
+Double-click **Test Only DMA.cmd**, wait for `DMA>`, then type `ALI`,
+`MAYA`, `RAVI`, `TARA`, and `ZARA` one at a time. Press Enter after
+each. Record 5 should replace record 1 in slot 1. Type `:slots` to see
+the current slots or `:quit` to finish and restore the classroom demo.
+The launcher uses temporary SRAM and needs Gowin Programmer and pyserial.
+The [FPGA code](rtl/compact_room.sv) and [manual test code](tools/manual_dma.py)
+are both included.
+
 Plug in the Tang Nano 9K by USB. Close any serial viewer. Double-click
 **Show Attendance Demo.cmd**. The script checks the routed design against
 the resource and timing limits, loads SRAM, then runs both classroom and
