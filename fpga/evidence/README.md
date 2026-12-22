@@ -4,6 +4,7 @@ These are saved results. Windows launchers create fresh results in the local `bu
 
 | Test | Evidence |
 | --- | --- |
+| Integrated 7,574-logic image from embedded flash | [Flash and USB power-cycle results](integrated-startup.txt) · [Integrated SRAM regression](integrated-regression.txt) |
 | Original classroom image after power cycle | [PASS image](classroom-cold-boot.png) · [Text output](classroom-cold-boot.txt) |
 | Six CPU-controlled array experiments | [PASS image](cpu-array-pass.png) · [Latest regression](array-regression.txt) · [256-input map](array_map.csv) |
 | DMA and priority scheduler | [Board output](dma-scheduler.txt) · [DMA records](dma.csv) · [Event order](events.csv) · [Simulation](dma-scheduler-sim.txt) |

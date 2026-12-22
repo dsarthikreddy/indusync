@@ -1,5 +1,8 @@
 # RISC-V controls the 4×4 array
 
+For the newer local build that adds CPU-controlled bus tests, CPU health
+readback, and a first-row score gap, see [CPU integration](CPU_INTEGRATION.md).
+
 Double-click **Show CPU Array Demo.cmd** while the Tang Nano is connected
 by USB. Leave the ESP32 and header wiring disconnected for this bench
 test. The launcher loads the new FPGA image into SRAM and runs all six
@@ -35,5 +38,6 @@ The labels are names for the highest score in each row of a synthetic
 model. The existing hardware generates values from two four-bit seeds.
 The current image provides CPU control of that model. An arbitrary
 matrix loader, image-processing model and real sensor classification
-would require additional interfaces and validation. Your original
-power-on demo remains in embedded flash.
+would require additional interfaces and validation. This launcher uses
+SRAM. Power-cycling returns to the image that was last saved in embedded
+flash. See the [startup and backup guide](CPU_INTEGRATION.md).

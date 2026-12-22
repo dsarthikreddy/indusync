@@ -58,7 +58,11 @@ module room_rv32i #(parameter PIPELINED = 0, parameter PC_BITS = 32)(
     wire [31:0] operand = opcode == 7'h33 || opcode == 7'h63 ? b :
                           opcode == 7'h23 ? imm_s : imm_i;
     wire subtract = opcode == 7'h33 && funct3 == 0 && ins[30];
-    wire [31:0] sum = subtract ? a + ~operand + 1'b1 : a + operand;
+    // Share one carry chain. The low bit provides the two's-complement
+    // carry-in only for SUB; shift it out after the addition.
+    wire [31:0] adder_operand = operand ^ {32{subtract}};
+    wire [32:0] adder_with_carry = {a, 1'b1} + {adder_operand, subtract};
+    wire [31:0] sum = adder_with_carry[32:1];
     wire less_signed = $signed(a) < $signed(operand);
     wire less_unsigned = a < operand;
     wire [31:0] next_pc = pc + 4;

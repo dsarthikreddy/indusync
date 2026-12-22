@@ -1,0 +1,22 @@
+InduSync integrated release | GW1NR-LV9QN88PC6/I5
+7574 logic resources | 13.5 MHz | zero setup and hold violations
+USB build SHA256: DB9AEF177841A179984C0EA4103AAF3F7CCE2DD98A1ABD01D981EC937C18FB62
+Original backup SHA256: 9F7488AA38BB81ED01D2F8949DB21ED701456AA3DE45142BC068470AC9A3A42F
+
+Operation "embFlash Erase,Program" for device#1...
+User Code: 0x0000E51E
+Program Finished!
+
+2026-12-22T20:40:43.091 Tang Nano initially present on COM9
+2026-12-22T20:41:03.462 Tang Nano USB disconnected
+2026-12-22T20:41:17.678 Same Tang Nano USB reconnected on COM9
+
+USB-only checks after reconnect, with no additional FPGA programming:
+PASS integrated image, CPU LED, 16 array scores, and score gap 16
+ID 0x53524F4D
+C firmware toggled the physical LED output at least twice.
+SPI and I2C digital loopbacks matched.
+Room checks passed: warning, timed door close and heartbeat failsafe.
+Room checks passed: simulated exit, emergency priority and recovery.
+CPU DEMO PASSED
+PASS: integrated firmware running and bench mode OFF

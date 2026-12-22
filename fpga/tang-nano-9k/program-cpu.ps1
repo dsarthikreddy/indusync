@@ -1,12 +1,17 @@
 param(
     [switch]$Sram,
+    [switch]$Integrated,
     [string]$Bitstream,
     [string]$Programmer = 'C:/Gowin/Gowin_V1.9.11.03_Education_x64/Programmer/bin/programmer_cli.exe'
 )
 $ErrorActionPreference = 'Stop'
+if ($Integrated -and $Bitstream) {
+    throw 'Select the integrated release or a custom SRAM image, not both.'
+}
 if (!$Bitstream) {
-    $Bitstream = Join-Path $PSScriptRoot 'release/room_cpu.fs'
-    $expected = (Get-Content (Join-Path $PSScriptRoot 'release/room_cpu.sha256') -Raw).Trim()
+    $stem = if ($Integrated) { 'indusync-integrated-usb' } else { 'room_cpu' }
+    $Bitstream = Join-Path $PSScriptRoot "release/$stem.fs"
+    $expected = (Get-Content (Join-Path $PSScriptRoot "release/$stem.sha256") -Raw).Trim()
     if ((Get-FileHash -LiteralPath $Bitstream -Algorithm SHA256).Hash -ne $expected) {
         throw 'The downloaded FPGA file failed its integrity check.'
     }
@@ -32,5 +37,6 @@ if ($code -or $resultText -notmatch 'Finished\.' -or $resultText -match '(?im)^\
 }
 if (!$Sram) {
     if ($resultText -notmatch 'Program Finished!') { throw 'The flash write did not report completion.' }
-    Write-Output 'Unplug USB now, wait five seconds, reconnect, then open Check CPU Demo.cmd.'
+    $check = if ($Integrated) { 'Check Integrated Startup.cmd' } else { 'Check CPU Demo.cmd' }
+    Write-Output "Unplug USB now, wait five seconds, reconnect, then open $check."
 }

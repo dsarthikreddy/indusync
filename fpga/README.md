@@ -3,6 +3,10 @@
 See the [project file guide](../START_HERE.md) for direct links to each
 launcher and source file, or open the [saved test results](evidence/README.md).
 
+**Checking a board with the integrated startup image?** Double-click
+**Check Integrated Startup.cmd** in **tang-nano-9k**. See the
+[startup and original backup guide](tang-nano-9k/CPU_INTEGRATION.md).
+
 ## Run it in three steps
 
 1. On the indusync GitHub page, click **Code → Download ZIP**. Extract the

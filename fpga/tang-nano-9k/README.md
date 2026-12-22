@@ -26,10 +26,19 @@ Open **build → dma-scheduler → Viva.html** to replay the results.
 The launcher restores the classroom image in SRAM and leaves flash unchanged.
 See the [short viva guide](DMA_SCHEDULER.md).
 
+See [RISC-V integration](CPU_INTEGRATION.md) for the CPU-controlled
+loopbacks, array score gap, and CPU snapshots of room and DMA status.
+
 The [SPI, I²C and USB UART guide](INTERFACES.md) covers the separate
 interface test launcher and its saved byte-by-byte results.
 
-## Install the FPGA image once
+## Install the integrated startup image
+
+Use [the integrated image guide](CPU_INTEGRATION.md) for **Flash Integrated
+SoC.cmd** and **Check Integrated Startup.cmd**. The original release is
+kept in `release/room_cpu.fs` and has its own restore launcher.
+
+## Restore the original FPGA startup image
 
 Install Gowin Programmer and the USB debugger driver. The script uses
 Gowin Education 1.9.11.03 by default. Close any open Gowin Programmer

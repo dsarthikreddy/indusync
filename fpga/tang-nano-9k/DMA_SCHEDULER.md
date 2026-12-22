@@ -1,11 +1,16 @@
 # Show DMA and priority scheduling in one minute
 
+For a manual scheduler-only test, double-click **Test Only Scheduler.cmd**.
+Type **1** for simultaneous keyboard requests or **2** for the real S1
+button test. Read the numbered events from top to bottom. Type **q** to
+restore the normal classroom image. The test runs in SRAM.
+
 ## Run on the board
 
 1. Connect the Tang Nano 9K by USB only. Leave header pins disconnected. Close Gowin Programmer and any serial viewer.
 2. Double-click **Show DMA and Scheduler.cmd** in this folder. Leave the buttons and cable alone until it finishes. This replaces temporary SRAM contents, including unsaved event data. It uses the verified CPU-array USB release, then reloads the original classroom release in SRAM. Flash stays unchanged.
 3. Look for **ALL PASSED - CLASSROOM DEMO RESTORED**. Press any key after the prompt. If a run ends early, check the error and the restore message. Once programming has stopped, a power cycle loads the original classroom image on this board.
-4. Open **build → dma-scheduler → Viva.html**. This is an offline replay. Open **result.txt** for the board output. Each run reuses this folder. Copy it elsewhere to keep a run.
+4. Open **build → dma-scheduler → Viva.html**. This is an offline replay. Open **result.txt** for the board output. Each run reuses this folder. Copy it elsewhere to keep a run. Power-cycle to return to the image saved in flash after an SRAM demo.
 
 Requires the project's Windows Gowin programmer, Python 3.9+ and pyserial. No Vivado window is needed for the live demo.
 

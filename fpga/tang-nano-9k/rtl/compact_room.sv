@@ -10,6 +10,8 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
     reg clk_half = 0;
     always @(posedge clk) clk_half <= !clk_half;
     wire [7:0] address;
+    wire blink;
+    wire [16:0] room_health;
     wire [23:0] sample_data;
     wire sample, reset;
     wire authenticate;
@@ -27,7 +29,8 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
         .extension_addr(address), .extension_sample(sample),
         .extension_data(sample_data), .extension_reset(reset), .extension_read(read_data),
         .extension_auth(authenticate), .extension_tag(expected_tag),
-        .extension_log(log_append), .extension_log_ready(log_ready), .extension_array(array_request)
+        .extension_log(log_append), .extension_log_ready(log_ready), .extension_array(array_request),
+        .extension_blink(blink), .extension_health(room_health)
     );
     wire [31:0] cpu0_data, cpu1_data;
     wire [7:0] cpu0_cycles, cpu1_cycles;
@@ -35,13 +38,21 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
     compact_rv32 #(.DOMAIN(2)) cpu1 (clk_half, reset, sample, sample_data, cpu1_data, cpu1_cycles);
 
     wire [31:0] cpu_status, cpu_checksum;
+    wire [24:0] cpu_health, health;
+    wire [31:0] cpu_log_count;
+    wire [10:0] cpu_score_gap;
+    reg [31:0] committed;
+    wire cpu_bus_start;
+    wire [7:0] cpu_bus_data;
     generate if (ROOM_CPU) begin : programmable
         wire firmware_led, cpu_halted;
         room_cpu_peripheral firmware(clk_half, reset, sample, sample_data,
                                      cpu_status, cpu_checksum, firmware_led, cpu_halted,
                                      array_request, sample_data[15:0], array_status,
                                      cpu_array_value, cpu_array_index, cpu_array_start,
-                                     cpu_array_seed, cpu_array_checksum, cpu_array_completed);
+                                     cpu_array_seed, cpu_array_checksum, cpu_array_completed,
+                                     blink, health, committed, cpu_bus_start, cpu_bus_data,
+                                     cpu_health, cpu_log_count, cpu_score_gap);
         assign led_n = {safety_led_n[5:1], cpu_halted ? safety_led_n[0] : !firmware_led};
     end else begin : normal_leds
         assign cpu_status = 0;
@@ -51,6 +62,11 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
         assign cpu_array_index = 0;
         assign cpu_array_checksum = 0;
         assign cpu_array_completed = 0;
+        assign cpu_bus_start = 0;
+        assign cpu_bus_data = 0;
+        assign cpu_health = 0;
+        assign cpu_log_count = 0;
+        assign cpu_score_gap = 0;
         assign led_n = safety_led_n;
     end endgenerate
 
@@ -66,7 +82,8 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
     wire [255:0] mac;
     wire [4:0] bus_result;
     generate if (BUS_DEMOS) begin : buses
-        compact_buses demo(clk_half, reset, sample, sample_data[7:0], bus_result);
+        compact_buses demo(clk_half, reset, ROOM_CPU ? cpu_bus_start : sample,
+                           ROOM_CPU ? cpu_bus_data : sample_data[7:0], bus_result);
     end else begin : no_buses
         assign bus_result = 0;
     end endgenerate
@@ -74,13 +91,14 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
     reg [23:0] hmac_sample;
     reg [63:0] attendance_event;
     reg [255:0] previous_mac;
-    reg [31:0] committed;
     reg attendance_hash, dma_active;
     reg [3:0] dma_word;
     reg [31:0] attendance_ram [0:63];
     wire [31:0] next_record = committed + 1'b1;
     wire [351:0] dma_record = {mac, attendance_event, next_record};
     assign log_ready = hmac_ready && !dma_active && committed != 32'hffffffff;
+    assign health = {log_ready, dma_active, bus_result, array_status[1],
+                     room_health};
     hmac_sha256 #(.MAXMSG(45)) digest_engine (
         .clk(clk_half), .rst_n(!reset), .start(hmac_start),
         .key({32'h4a656665, 480'b0}),
@@ -206,6 +224,9 @@ module compact_room #(parameter BUS_DEMOS = 0, parameter CLASS_SCORES = 0, param
                 8'h5e: read_data = {16'h4154, 15'b0, log_ready};
                 8'h5f: read_data = cpu_array_checksum;
                 8'h60: read_data = {16'h4350, cpu_array_completed};
+                8'h61: read_data = {7'b0, cpu_health};
+                8'h62: read_data = cpu_log_count;
+                8'h63: read_data = {21'b0, cpu_score_gap};
                 default: read_data = 0;
             endcase
         end

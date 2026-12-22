@@ -27,6 +27,8 @@ module smartroom_top #(
     output wire [63:0] extension_tag,
     output wire extension_log,
     output wire extension_array,
+    output wire extension_blink,
+    output wire [16:0] extension_health,
     input wire extension_log_ready,
     input wire [31:0] extension_read
 );
@@ -166,6 +168,8 @@ module smartroom_top #(
     reg [63:0] events [0:31];
     reg [4:0] event_head, event_tail;
     reg [5:0] event_count;
+    assign extension_blink = elapsed_ms[9];
+    assign extension_health = {mode, outputs, event_count};
     reg [15:0] last_faults;
     reg [2:0] last_mode;
     wire pop_event = request && command == 6 && length == 0 && event_count != 0;
@@ -198,7 +202,7 @@ module smartroom_top #(
             11: reg_read = {16'b0, sticky_faults};
             default: begin
                 reg_read = EXTENDED ? extension_read : 32'b0;
-                addr_valid = EXTENDED != 0 && ((payload[7:0] >= 8'h40 && payload[7:0] <= 8'h60) ||
+                addr_valid = EXTENDED != 0 && ((payload[7:0] >= 8'h40 && payload[7:0] <= 8'h63) ||
                                                 payload[7:6] == 2'b10);
             end
         endcase

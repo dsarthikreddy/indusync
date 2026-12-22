@@ -1,0 +1,24 @@
+Integration regression on the Tang Nano 9K | USB and synthetic inputs
+
+Integrated image | 7574 logic | SHA256 DB9AEF177841A179984C0EA4103AAF3F7CCE2DD98A1ABD01D981EC937C18FB62
+CPU DEMO PASSED
+PASS RISC-V launched SPI and I2C loopbacks and read their status
+PASS seed (11,6) | row 0 best-minus-next score = 16
+PASS seed (3,12) | row 0 best-minus-next score = 8
+PASS seed (0,0) | row 0 best-minus-next score = 68
+PASS seed (15,15) | row 0 best-minus-next score = 44
+PASS seed (5,0) | row 0 best-minus-next score = 0
+PASS CPU sees room emergency and 32 queued events
+PASS RISC-V read the committed DMA count and attendance readback matched
+PASS integrated CPU, buses, array, scheduler and DMA
+PASS Original classroom image responding, bench mode OFF
+Wrong results: 0 of 256   (a ! marks a wrong cell)
+ALL SIX EXPERIMENTS PASSED
+PASS SPI internal hardware loopback 256/256
+PASS I2C internal hardware loopback 256/256
+PASS UART 256 sample commands and 256 register replies, including sequence wrap
+PASS 8/8 event types | NORMAL > FAILSAFE > RECOVERY > NORMAL
+PASS 64/64 records | 11 words each | data and HMAC matched Python
+DMA AND SCHEDULER BOARD TESTS PASSED
+PASS RV32I pipeline=0 cycles=113
+PASS RV32I pipeline=1 cycles=123
